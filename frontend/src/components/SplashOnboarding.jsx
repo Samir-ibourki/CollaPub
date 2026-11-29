@@ -42,7 +42,7 @@ const BELOW_CARDS = [
   { id: "c10", eyebrow: "COLLAB · CASABLANCA", title: "Brand Match", source: IMG.c10 },
 ];
 
-// Side columns have 5 cards each (offsets 2..6) ending aligned with img10 (offset 6)
+// Side columns (offsets 2..6) sit 0.58 * cardH higher than center column
 const SIDE_ROWS = [
   {
     offset: 2,
@@ -71,7 +71,10 @@ const SIDE_ROWS = [
   },
 ];
 
-const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+// Easings matched to 60fps frame measurements
+const EASE_INOUT = Easing.bezier(0.37, 0, 0.63, 1); // sine in-out
+const EASE_PHOTO = Easing.bezier(0.5, 1, 0.89, 1); // soft ease-out
+
 const FONT_TITLE = "PlusJakartaSans_800ExtraBold";
 const FONT_EYEBROW = "Inter_500Medium";
 const FONT_BODY = "Inter_400Regular";
@@ -79,13 +82,17 @@ const FONT_BODY = "Inter_400Regular";
 const TEXT_TRAVEL = 90;
 const TEXT_BOTTOM_RATIO = 0.11;
 const CARD_GAP = 16;
-const CARD_MORPH_DELAY = 1800;
-const SCROLL_DELAY = 2700;
-const SCROLL_DURATION = 3000;
-const SIDE_ENTER_DELAY = SCROLL_DELAY + 2000;
-const ZOOM_OUT_2_DELAY = 5800;
-const BRAND_DELAY = 6900;
-const FINAL_SCALE = 0.8;
+
+// Timing (ms from photo start)
+const CARD_MORPH_DELAY = 1460;
+const CARD_MORPH_DURATION = 1040;
+const SCROLL_DELAY = 2600;
+const SCROLL_DURATION = 5200;
+const ZOOM_OUT_2_DELAY = 4500;
+const ZOOM_OUT_2_DURATION = 3850;
+const BRAND_DELAY = 7400;
+const BRAND_DURATION = 900;
+const FINAL_SCALE = 0.5;
 
 function CollabCard({ item, style }) {
   return (
@@ -123,22 +130,21 @@ export default function SplashOnboarding({
   const reduced = useReducedMotion();
   const { width, height } = useWindowDimensions();
 
-  
-  const cardW = Math.round(width * 0.64);
-  const cardH = Math.round(width * 0.7);
-  const colGap = Math.round(width * 0.15);
+  // 79% card width -> ~40% at 0.5x; 14% horizontal gap; side columns fixed 0.58 * cardH higher
+  const cardW = Math.round(width * 0.79);
+  const cardH = Math.round(width * 0.78);
+  const colGap = Math.round(cardW * 0.14);
   const stepY = cardH + CARD_GAP;
   const stepX = cardW + colGap;
   const targetLeft = Math.round((width - cardW) / 2);
   const targetTop = Math.round((height - cardH) / 2);
+  const sideStaggerY = -Math.round(cardH * 0.58);
   const scrollTarget = -BELOW_CARDS.length * stepY;
-  const finalWorldY = -Math.round(height * 0.13);
-  const maxSideGapExtra = Math.round(width * 0.07);
-  const initialSideStaggerY = -Math.round(cardH * 0.15);
-  const finalSideStaggerY = -Math.round(cardH * 0.36);
+  // Center card top lands at ~11% of screen height after 0.5x scale from top
+  const finalWorldY = Math.round(height * 0.11 - targetTop * FINAL_SCALE);
 
   const imageOpacity = useSharedValue(reduced ? 1 : 0);
-  const imageScale = useSharedValue(reduced ? 1 : 1.08);
+  const imageScale = useSharedValue(reduced ? 1 : 1.06);
   const textOpacity = useSharedValue(reduced ? 1 : 0);
   const textY = useSharedValue(reduced ? 0 : TEXT_TRAVEL);
   const textBottom = useSharedValue(
@@ -153,14 +159,10 @@ export default function SplashOnboarding({
 
   const neighborsOpacity = useSharedValue(reduced ? 1 : 0);
   const scrollY = useSharedValue(reduced ? scrollTarget : 0);
-  const sideScrollY = useSharedValue(reduced ? scrollTarget : 0);
   const worldScale = useSharedValue(reduced ? FINAL_SCALE : 1);
   const worldY = useSharedValue(reduced ? finalWorldY : 0);
-  const sideGapExtra = useSharedValue(reduced ? maxSideGapExtra : 0);
-  const sideStaggerY = useSharedValue(
-    reduced ? finalSideStaggerY : initialSideStaggerY,
-  );
   const brandOpacity = useSharedValue(reduced ? 1 : 0);
+  const taglineOpacity = useSharedValue(reduced ? 1 : 0);
 
   useEffect(() => {
     if (!active) return;
@@ -178,104 +180,82 @@ export default function SplashOnboarding({
       cardRadius.value = 24;
       neighborsOpacity.value = 1;
       scrollY.value = scrollTarget;
-      sideScrollY.value = scrollTarget;
       worldScale.value = FINAL_SCALE;
       worldY.value = finalWorldY;
-      sideGapExtra.value = maxSideGapExtra;
-      sideStaggerY.value = finalSideStaggerY;
       brandOpacity.value = 1;
+      taglineOpacity.value = 1;
       return;
     }
 
-    // 1. Hero photo fade-in + subtle zoom-out (1.08 -> 1)
-    imageOpacity.value = withTiming(1, { duration: 700, easing: EASE_OUT });
-    imageScale.value = withTiming(1, { duration: 1400, easing: EASE_OUT });
+    // 1. Photo fade-in + text rise (60 -> 780ms)
+    imageOpacity.value = withTiming(1, { duration: 720, easing: EASE_PHOTO });
+    imageScale.value = withTiming(1, { duration: 900, easing: EASE_PHOTO });
+    textY.value = withTiming(0, { duration: 720, easing: EASE_PHOTO });
 
-    // 2. Hero text rises from bottom, then softens briefly during card morph
+    // 2. Hero text fades in, dips to ~30% at zoom-out 1, returns at 100%
     textOpacity.value = withSequence(
-      withDelay(200, withTiming(1, { duration: 600, easing: EASE_OUT })),
+      withTiming(1, { duration: 720, easing: EASE_PHOTO }),
       withDelay(
-        CARD_MORPH_DELAY - 800,
-        withTiming(0.25, { duration: 350, easing: EASE_OUT }),
+        CARD_MORPH_DELAY - 720,
+        withTiming(0.3, { duration: 350, easing: EASE_INOUT }),
       ),
-      withDelay(100, withTiming(1, { duration: 350, easing: EASE_OUT })),
-    );
-    textY.value = withDelay(
-      200,
-      withTiming(0, { duration: 1000, easing: EASE_OUT }),
+      withDelay(150, withTiming(1, { duration: 400, easing: EASE_INOUT })),
     );
     textBottom.value = withDelay(
       CARD_MORPH_DELAY,
-      withTiming(22, { duration: 800, easing: EASE_OUT }),
+      withTiming(22, { duration: CARD_MORPH_DURATION, easing: EASE_INOUT }),
     );
 
-    // 3. Full-screen hero morphs into rounded card + reveals center & side columns together
+    // 3. Zoom-out 1 (1460 -> 2500ms): hero morphs into rounded card (sine in-out)
     cardLeft.value = withDelay(
       CARD_MORPH_DELAY,
-      withTiming(targetLeft, { duration: 800, easing: EASE_OUT }),
+      withTiming(targetLeft, { duration: CARD_MORPH_DURATION, easing: EASE_INOUT }),
     );
     cardTop.value = withDelay(
       CARD_MORPH_DELAY,
-      withTiming(targetTop, { duration: 800, easing: EASE_OUT }),
+      withTiming(targetTop, { duration: CARD_MORPH_DURATION, easing: EASE_INOUT }),
     );
     cardWidth.value = withDelay(
       CARD_MORPH_DELAY,
-      withTiming(cardW, { duration: 800, easing: EASE_OUT }),
+      withTiming(cardW, { duration: CARD_MORPH_DURATION, easing: EASE_INOUT }),
     );
     cardHeight.value = withDelay(
       CARD_MORPH_DELAY,
-      withTiming(cardH, { duration: 800, easing: EASE_OUT }),
+      withTiming(cardH, { duration: CARD_MORPH_DURATION, easing: EASE_INOUT }),
     );
     cardRadius.value = withDelay(
       CARD_MORPH_DELAY,
-      withTiming(24, { duration: 800, easing: EASE_OUT }),
+      withTiming(24, { duration: CARD_MORPH_DURATION, easing: EASE_INOUT }),
     );
     neighborsOpacity.value = withDelay(
       CARD_MORPH_DELAY + 150,
-      withTiming(1, { duration: 600, easing: EASE_OUT }),
+      withTiming(1, { duration: 600, easing: EASE_INOUT }),
     );
 
-    // 4. Center column scroll (Easing.out) vs unified side columns scroll (Easing.inOut)
+    // 4. Unified scroll of all 3 columns (2600 -> 7800ms, sine in-out)
     scrollY.value = withDelay(
       SCROLL_DELAY,
-      withTiming(scrollTarget, {
-        duration: SCROLL_DURATION,
-        easing: Easing.out(Easing.linear),
-      }),
-    );
-    sideScrollY.value = withDelay(
-      SCROLL_DELAY + 250,
-      withTiming(scrollTarget, {
-        duration: SCROLL_DURATION,
-        easing: Easing.inOut(Easing.in),
-      }),
+      withTiming(scrollTarget, { duration: SCROLL_DURATION, easing: EASE_INOUT }),
     );
 
-    // 5. Zoom-out 2: grid shrinks toward top; side columns widen & rise higher than center
+    // 5. Zoom-out 2 overlapping scroll (4500 -> 8350ms, sine in-out)
     worldScale.value = withDelay(
       ZOOM_OUT_2_DELAY,
-      withTiming(FINAL_SCALE, { duration: 1400, easing: EASE_OUT }),
+      withTiming(FINAL_SCALE, { duration: ZOOM_OUT_2_DURATION, easing: EASE_INOUT }),
     );
     worldY.value = withDelay(
       ZOOM_OUT_2_DELAY,
-      withTiming(finalWorldY, { duration: 1400, easing: EASE_OUT }),
-    );
-    sideGapExtra.value = withDelay(
-      SIDE_ENTER_DELAY,
-      withTiming(maxSideGapExtra, {
-        duration: ZOOM_OUT_2_DELAY + 1400 - SIDE_ENTER_DELAY,
-        easing: EASE_OUT,
-      }),
-    );
-    sideStaggerY.value = withDelay(
-      ZOOM_OUT_2_DELAY,
-      withTiming(finalSideStaggerY, { duration: 1400, easing: EASE_OUT }),
+      withTiming(finalWorldY, { duration: ZOOM_OUT_2_DURATION, easing: EASE_INOUT }),
     );
 
-    // 6. Final COLLAPUB wordmark + tagline fade in below
+    // 6. Brand + tagline fade-in (7400 -> 8300ms, tagline +200ms)
     brandOpacity.value = withDelay(
       BRAND_DELAY,
-      withTiming(1, { duration: 750, easing: EASE_OUT }),
+      withTiming(1, { duration: BRAND_DURATION, easing: EASE_PHOTO }),
+    );
+    taglineOpacity.value = withDelay(
+      BRAND_DELAY + 200,
+      withTiming(1, { duration: BRAND_DURATION, easing: EASE_PHOTO }),
     );
   }, [active]);
 
@@ -287,22 +267,8 @@ export default function SplashOnboarding({
     transform: [{ translateY: scrollY.value }],
   }));
 
-  const sideColumnStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: sideScrollY.value + sideStaggerY.value }],
-  }));
-
   const neighborsStyle = useAnimatedStyle(() => ({
     opacity: neighborsOpacity.value,
-  }));
-
-  const leftSideStyle = useAnimatedStyle(() => ({
-    opacity: neighborsOpacity.value,
-    transform: [{ translateX: sideGapExtra.value }],
-  }));
-
-  const rightSideStyle = useAnimatedStyle(() => ({
-    opacity: neighborsOpacity.value,
-    transform: [{ translateX: -sideGapExtra.value }],
   }));
 
   const cardWrapStyle = useAnimatedStyle(() => ({
@@ -336,6 +302,10 @@ export default function SplashOnboarding({
     opacity: brandOpacity.value,
   }));
 
+  const taglineStyle = useAnimatedStyle(() => ({
+    opacity: taglineOpacity.value,
+  }));
+
   return (
     <View style={styles.root}>
       <StatusBar style="dark" />
@@ -348,6 +318,7 @@ export default function SplashOnboarding({
           worldStyle,
         ]}
       >
+        {/* All 3 columns scroll together inside one wrapper */}
         <Animated.View style={[StyleSheet.absoluteFill, columnStyle]}>
           {/* Card above hero */}
           <CollabCard
@@ -381,6 +352,41 @@ export default function SplashOnboarding({
               ]}
             />
           ))}
+
+          {/* Left & right side columns (fixed 0.58 * cardH higher) */}
+          {SIDE_ROWS.map((row) => {
+            const topPos = targetTop + row.offset * stepY + sideStaggerY;
+            return (
+              <View key={`row-${row.offset}`}>
+                <CollabCard
+                  item={row.left}
+                  style={[
+                    {
+                      left: targetLeft - stepX,
+                      top: topPos,
+                      width: cardW,
+                      height: cardH,
+                      borderRadius: 24,
+                    },
+                    neighborsStyle,
+                  ]}
+                />
+                <CollabCard
+                  item={row.right}
+                  style={[
+                    {
+                      left: targetLeft + stepX,
+                      top: topPos,
+                      width: cardW,
+                      height: cardH,
+                      borderRadius: 24,
+                    },
+                    neighborsStyle,
+                  ]}
+                />
+              </View>
+            );
+          })}
 
           {/* Hero card (starts full-screen, morphs into center card) */}
           <Animated.View style={[styles.cardShadow, cardWrapStyle]}>
@@ -420,55 +426,20 @@ export default function SplashOnboarding({
             </Animated.View>
           </Animated.View>
         </Animated.View>
-
-        {/* Unified side columns container (separate scroll style from center) */}
-        <Animated.View style={[StyleSheet.absoluteFill, sideColumnStyle]}>
-          {SIDE_ROWS.map((row) => {
-            const topPos = targetTop + row.offset * stepY;
-            return (
-              <View key={`row-${row.offset}`}>
-                <CollabCard
-                  item={row.left}
-                  style={[
-                    {
-                      left: targetLeft - stepX,
-                      top: topPos,
-                      width: cardW,
-                      height: cardH,
-                      borderRadius: 24,
-                    },
-                    leftSideStyle,
-                  ]}
-                />
-                <CollabCard
-                  item={row.right}
-                  style={[
-                    {
-                      left: targetLeft + stepX,
-                      top: topPos,
-                      width: cardW,
-                      height: cardH,
-                      borderRadius: 24,
-                    },
-                    rightSideStyle,
-                  ]}
-                />
-              </View>
-            );
-          })}
-        </Animated.View>
       </Animated.View>
 
       {/* Final clean white screen wordmark + tagline */}
-      <Animated.View
+      <View
         pointerEvents="none"
-        style={[styles.brandArea, { top: height * 0.52 }, brandStyle]}
+        style={[styles.brandArea, { top: height * 0.5 }]}
       >
-        <Text style={styles.brandName}>C O L L A P U B</Text>
-        <Text style={styles.brandTagline}>
+        <Animated.Text style={[styles.brandName, brandStyle]}>
+          C O L L A P U B
+        </Animated.Text>
+        <Animated.Text style={[styles.brandTagline, taglineStyle]}>
           Find the right creators for your brand.
-        </Text>
-      </Animated.View>
+        </Animated.Text>
+      </View>
     </View>
   );
 }
