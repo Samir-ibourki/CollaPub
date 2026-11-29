@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useWindowDimensions } from "react-native";
 import {
   Easing,
@@ -29,14 +29,17 @@ const PHOTO_DURATION = 720;
 const CARD_MORPH_DELAY = 1460;
 const CARD_MORPH_DURATION = 1040;
 const CENTER_SCROLL_DELAY = 2600;
-const CENTER_SCROLL_DURATION = 4000;
-const SIDE_SCROLL_DELAY = 2600;
-const SIDE_SCROLL_DURATION = 4200;
+const CENTER_SCROLL_DURATION = 5300;
+const SIDE_SCROLL_DELAY = 2100;
+const SIDE_SCROLL_DURATION = 4000;
 const ZOOM_OUT_2_DELAY = 3500;
 const ZOOM_OUT_2_DURATION = 3850;
-const BRAND_DELAY = 7400;
-const BRAND_DURATION = 900;
-const FINAL_SCALE = 0.5;
+const BRAND_DELAY = 6100;
+const BRAND_DURATION = 800;
+const ACTIONS_DELAY = BRAND_DELAY + 400;
+const ACTIONS_DURATION = 650;
+const ACTIONS_TRAVEL = 18;
+const FINAL_SCALE = 0.7;
 
 const morphTiming = (toValue) =>
   withDelay(
@@ -64,7 +67,7 @@ export function useOnboardingAnimation(active) {
     const sideStaggerY = -Math.round(cardH * 0.58);
     const scrollTarget = -BELOW_CARDS.length * stepY;
     // Center card top lands around ~6% from top of screen after 0.5x scale from top
-    const finalWorldY = Math.round(height * 0.06 - targetTop * FINAL_SCALE);
+    const finalWorldY = Math.round(height * 0.12 - targetTop * FINAL_SCALE);
 
     return {
       width,
@@ -110,6 +113,10 @@ export function useOnboardingAnimation(active) {
   const worldY = useSharedValue(reduced ? finalWorldY : 0);
   const brandOpacity = useSharedValue(reduced ? 1 : 0);
   const taglineOpacity = useSharedValue(reduced ? 1 : 0);
+  const actionsOpacity = useSharedValue(reduced ? 1 : 0);
+  const actionsY = useSharedValue(reduced ? 0 : ACTIONS_TRAVEL);
+
+  const [actionsEnabled, setActionsEnabled] = useState(Boolean(reduced));
 
   useEffect(() => {
     if (!active) return;
@@ -131,6 +138,9 @@ export function useOnboardingAnimation(active) {
       worldY.value = finalWorldY;
       brandOpacity.value = 1;
       taglineOpacity.value = 1;
+      actionsOpacity.value = 1;
+      actionsY.value = 0;
+      setActionsEnabled(true);
       return;
     }
 
@@ -204,7 +214,27 @@ export function useOnboardingAnimation(active) {
       BRAND_DELAY + 200,
       withTiming(1, { duration: BRAND_DURATION, easing: EASE_INOUT }),
     );
+
+    // 7. Option 1 bottom CTA stack
+    actionsOpacity.value = withDelay(
+      ACTIONS_DELAY,
+      withTiming(1, { duration: ACTIONS_DURATION, easing: EASE_INOUT }),
+    );
+    actionsY.value = withDelay(
+      ACTIONS_DELAY,
+      withTiming(0, { duration: ACTIONS_DURATION, easing: EASE_INOUT }),
+    );
+
+    const actionsOnTimer = setTimeout(() => {
+      setActionsEnabled(true);
+    }, ACTIONS_DELAY);
+
+    return () => {
+      clearTimeout(actionsOnTimer);
+    };
   }, [
+    actionsOpacity,
+    actionsY,
     active,
     brandOpacity,
     cardH,
@@ -281,8 +311,14 @@ export function useOnboardingAnimation(active) {
     opacity: taglineOpacity.value,
   }));
 
+  const actionsStyle = useAnimatedStyle(() => ({
+    opacity: actionsOpacity.value,
+    transform: [{ translateY: actionsY.value }],
+  }));
+
   return {
     layout,
+    actionsEnabled,
     styles: {
       worldStyle,
       centerColumnStyle,
@@ -295,6 +331,7 @@ export function useOnboardingAnimation(active) {
       textStyle,
       brandStyle,
       taglineStyle,
+      actionsStyle,
     },
   };
 }

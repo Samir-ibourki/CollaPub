@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import * as NativeSplashScreen from "expo-splash-screen";
+import { Slot } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import {
@@ -17,12 +18,13 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import SplashOnboarding from "@/components/SplashOnboarding";
 import SplashScreen from "@/components/SplashScreen";
-import { COLORS } from "@/theme";
+import { COLORS, useTheme } from "@/theme";
 
 // Keep native splash visible until fonts finish loading
 NativeSplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
+  const { colors, isDark } = useTheme();
   const [fontsLoaded, fontError] = useFonts({
     Outfit_600SemiBold,
     Outfit_700Bold,
@@ -33,9 +35,14 @@ export default function RootLayout() {
   });
 
   const [splashDone, setSplashDone] = useState(false);
+  const [introDone, setIntroDone] = useState(false);
 
   const handleSplashDone = useCallback(() => {
     setSplashDone(true);
+  }, []);
+
+  const handleIntroDone = useCallback(() => {
+    setIntroDone(true);
   }, []);
 
   const appReady = fontsLoaded || Boolean(fontError);
@@ -49,19 +56,34 @@ export default function RootLayout() {
     return null;
   }
 
+  const rootBg = introDone
+    ? colors.background
+    : splashDone
+      ? COLORS.light.introBackground
+      : COLORS.dark.background;
+
+  const statusBarStyle = introDone
+    ? isDark
+      ? "light"
+      : "dark"
+    : splashDone
+      ? "dark"
+      : "light";
+
   return (
-    <GestureHandlerRootView
-      style={{
-        flex: 1,
-        backgroundColor: splashDone
-          ? COLORS.light.introBackground
-          : COLORS.dark.background,
-      }}
-    >
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: rootBg }}>
       <SafeAreaProvider>
-        <StatusBar style={splashDone ? "dark" : "light"} />
+        <StatusBar style={statusBarStyle} />
         <View style={StyleSheet.absoluteFill}>
-          <SplashOnboarding active={splashDone} />
+          {introDone ? (
+            <Slot />
+          ) : (
+            <SplashOnboarding
+              active={splashDone}
+              onGetStarted={handleIntroDone}
+              onSignIn={handleIntroDone}
+            />
+          )}
           {!splashDone && (
             <View style={StyleSheet.absoluteFill}>
               <SplashScreen ready={appReady} onDone={handleSplashDone} />

@@ -1,27 +1,47 @@
 import { useMemo } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import * as Haptics from "expo-haptics";
 import { StatusBar } from "expo-status-bar";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import Animated from "react-native-reanimated";
+import { ArrowRightIcon } from "phosphor-react-native/src/icons/ArrowRight";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CollabCard, {
   CARD_GRADIENT_COLORS,
   CARD_RADIUS,
   collabCardStyles,
 } from "@/components/onboarding/CollabCard";
 import { useOnboardingAnimation } from "@/components/onboarding/useOnboardingAnimation";
-import { COLORS, FONTS, PALETTE } from "@/theme";
+import { COLORS, FONTS, PALETTE, RADIUS, SPACING } from "@/theme";
 import { BELOW_CARDS, IMG, SIDE_ROWS, TOP_CARD } from "@/utils/data";
 
 const INTRO_COLORS = COLORS.light;
+const PRESS_EASING = Easing.bezier(0.23, 1, 0.32, 1);
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+function triggerTapHaptic() {
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+}
 
 export default function SplashOnboarding({
   active = true,
   source = IMG.c1,
   eyebrow = "Creator x Brands",
   title = "Let's Collab",
+  onGetStarted,
+  onSignIn,
 }) {
-  const { layout, styles: anim } = useOnboardingAnimation(active);
+  const insets = useSafeAreaInsets();
+  const reduced = useReducedMotion();
+  const { layout, actionsEnabled, styles: anim } =
+    useOnboardingAnimation(active);
   const {
     height,
     cardW,
@@ -32,6 +52,37 @@ export default function SplashOnboarding({
     targetTop,
     sideStaggerY,
   } = layout;
+
+  const ctaScale = useSharedValue(1);
+  const ctaOpacity = useSharedValue(1);
+
+  const ctaPressStyle = useAnimatedStyle(() => ({
+    opacity: ctaOpacity.value,
+    transform: [{ scale: ctaScale.value }],
+  }));
+
+  const handleCtaPressIn = () => {
+    ctaOpacity.value = withTiming(0.88, { duration: 100, easing: PRESS_EASING });
+    if (!reduced) {
+      ctaScale.value = withTiming(0.98, { duration: 100, easing: PRESS_EASING });
+    }
+  };
+
+  const handleCtaPressOut = () => {
+    ctaOpacity.value = withTiming(1, { duration: 150, easing: PRESS_EASING });
+    if (!reduced) {
+      ctaScale.value = withTiming(1, { duration: 150, easing: PRESS_EASING });
+    }
+  };
+
+  const handleAction = (callback) => {
+    triggerTapHaptic();
+    if (callback) {
+      callback();
+    } else if (onGetStarted) {
+      onGetStarted();
+    }
+  };
 
   const { centerCards, sideCards } = useMemo(() => {
     const center = [
@@ -97,7 +148,9 @@ export default function SplashOnboarding({
           {renderCards(centerCards)}
 
           {/* Hero card (starts full-screen, morphs into center card) */}
-          <Animated.View style={[collabCardStyles.cardShadow, anim.cardWrapStyle]}>
+          <Animated.View
+            style={[collabCardStyles.cardShadow, anim.cardWrapStyle]}
+          >
             <Animated.View
               style={[collabCardStyles.cardInner, anim.cardInnerStyle]}
             >
@@ -136,7 +189,7 @@ export default function SplashOnboarding({
         </Animated.View>
       </Animated.View>
 
-      {/* Final clean white screen wordmark + tagline */}
+      {/* Wordmark + tagline */}
       <View
         pointerEvents="none"
         style={[styles.brandArea, { top: height * 0.5 }]}
@@ -148,6 +201,47 @@ export default function SplashOnboarding({
           Find the right creators for your brand.
         </Animated.Text>
       </View>
+
+      {/* Option 1 bottom CTA stack */}
+      <Animated.View
+        pointerEvents={actionsEnabled ? "auto" : "none"}
+        style={[
+          styles.actionsArea,
+          { paddingBottom: Math.max(insets.bottom, SPACING.lg) + SPACING.xs },
+          anim.actionsStyle,
+        ]}
+      >
+        <AnimatedPressable
+          onPress={() => handleAction(onGetStarted)}
+          onPressIn={handleCtaPressIn}
+          onPressOut={handleCtaPressOut}
+          accessibilityRole="button"
+          accessibilityLabel="Get Started"
+          style={[styles.primaryBtn, ctaPressStyle]}
+        >
+          <Text style={styles.primaryBtnText}>Get Started</Text>
+          <ArrowRightIcon
+            size={18}
+            weight="bold"
+            color={INTRO_COLORS.onPrimary}
+          />
+        </AnimatedPressable>
+
+        <Pressable
+          onPress={() => handleAction(onSignIn)}
+          accessibilityRole="button"
+          accessibilityLabel="Already have an account? Sign in"
+          style={({ pressed }) => [
+            styles.signInBtn,
+            pressed && { opacity: 0.65 },
+          ]}
+        >
+          <Text style={styles.signInMuted}>
+            Already have an account?{" "}
+            <Text style={styles.signInAccent}>Sign in</Text>
+          </Text>
+        </Pressable>
+      </Animated.View>
     </View>
   );
 }
@@ -168,8 +262,8 @@ const styles = StyleSheet.create({
   },
   brandArea: {
     position: "absolute",
-    left: 32,
-    right: 32,
+    left: SPACING.xl,
+    right: SPACING.xl,
     alignItems: "center",
     gap: 12,
   },
@@ -188,5 +282,45 @@ const styles = StyleSheet.create({
     color: INTRO_COLORS.introTextMuted,
     textAlign: "center",
     maxWidth: 260,
+  },
+  actionsArea: {
+    position: "absolute",
+    left: SPACING.lg,
+    right: SPACING.lg,
+    bottom: 0,
+    gap: SPACING.sm,
+  },
+  primaryBtn: {
+    minHeight: 54,
+    borderRadius: RADIUS.pill,
+    backgroundColor: INTRO_COLORS.primary,
+    paddingHorizontal: SPACING.xl,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: SPACING.sm,
+  },
+  primaryBtnText: {
+    fontFamily: FONTS.headingSemiBold,
+    fontSize: 16,
+    lineHeight: 20,
+    color: INTRO_COLORS.onPrimary,
+  },
+  signInBtn: {
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: SPACING.md,
+  },
+  signInMuted: {
+    fontFamily: FONTS.body,
+    fontSize: 14,
+    lineHeight: 20,
+    color: INTRO_COLORS.textSecondary,
+    textAlign: "center",
+  },
+  signInAccent: {
+    fontFamily: FONTS.bodySemiBold,
+    color: INTRO_COLORS.text,
   },
 });
