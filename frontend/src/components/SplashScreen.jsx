@@ -1,6 +1,6 @@
-import { useEffect } from "react";
-import { StyleSheet, Text, View } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { useCallback, useEffect, useRef } from "react";
+import { StyleSheet, View } from "react-native";
+import * as Haptics from "expo-haptics";
 import Animated, {
   Easing,
   runOnJS,
@@ -8,162 +8,178 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withDelay,
-  withSequence,
+  withSpring,
   withTiming,
 } from "react-native-reanimated";
+import Logo from "@/components/brand/Logo";
+import Wordmark from "@/components/brand/Wordmark";
+import { COLORS, MOTION, SPACING } from "@/theme";
 
-const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+const SPLASH_COLORS = COLORS.dark;
+const EASE_IN_OUT = Easing.bezier(...MOTION.easeInOut);
 
-const SPLASH = {
-  top: "#E8EEFF",
-  text: "#0F1419",
-  primary: "#3B5BDB",
-  subtitle: "rgba(15, 20, 25, 0.55)",
-  ringPrimary: "rgba(59, 91, 219, 0.10)",
-  ringSecondary: "rgba(59, 91, 219, 0.08)",
-  gradient: ["#E8EEFF", "#F8F9FB", "#DCE4FC", "#3B5BDB"],
-  locations: [0, 0.36, 0.76, 1],
+// Concept C (Stroke Draw) timeline in ms (~2.0s total)
+const STROKE_DURATION = 700;
+const DOT_DELAY = 700;
+const DOT_LAND_HAPTIC_MS = 880;
+const WORDMARK_DELAY = 900;
+const WORDMARK_DURATION = 400;
+const WORDMARK_OFFSET_Y = 6;
+const FADE_OUT_DELAY = 1600;
+const FADE_OUT_DURATION = 350;
+
+// Reduced-motion timeline in ms (800ms total)
+const REDUCED_FADE_IN_DURATION = 180;
+const REDUCED_FADE_OUT_DELAY = 620;
+const REDUCED_FADE_OUT_DURATION = 180;
+
+const DOT_SPRING = {
+  mass: 0.8,
+  damping: 12,
+  stiffness: 180,
 };
 
-export default function SplashScreen({ onReveal, onDone }) {
-  const reducedMotion = useReducedMotion();
+function triggerLandingHaptic() {
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+}
 
-  const titleOpacity = useSharedValue(0);
-  const titleY = useSharedValue(reducedMotion ? 0 : 12);
-  const ringOpacity = useSharedValue(0);
-  const ringScale = useSharedValue(reducedMotion ? 1 : 0.92);
-  const subOpacity = useSharedValue(0);
-  const zoomScale = useSharedValue(1);
-  const zoomOpacity = useSharedValue(1);
-  const fadeOut = useSharedValue(1);
+/**
+ * Editorial Obsidian normal-launch splash screen (Concept C: Stroke Draw).
+ * Waits until `ready` (fonts loaded) before starting the draw, respects reduced
+ * motion, and calls `onDone` once the exit fade finishes.
+ */
+export default function SplashScreen({ ready = true, onDone }) {
+  const reducedMotion = useReducedMotion();
+  const hasStartedRef = useRef(false);
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
+
+  const strokeProgress = useSharedValue(reducedMotion ? 1 : 0);
+  const dotScale = useSharedValue(reducedMotion ? 1 : 0);
+  const wordmarkOpacity = useSharedValue(reducedMotion ? 1 : 0);
+  const wordmarkY = useSharedValue(reducedMotion ? 0 : WORDMARK_OFFSET_Y);
+  const contentOpacity = useSharedValue(reducedMotion ? 0 : 1);
+  const containerOpacity = useSharedValue(1);
+
+  const notifyDone = useCallback(() => {
+    if (onDoneRef.current) {
+      onDoneRef.current();
+    }
+  }, []);
 
   useEffect(() => {
-    const ZOOM_AT = reducedMotion ? 1000 : 1300;
+    if (!ready || hasStartedRef.current) return;
+    hasStartedRef.current = true;
 
-    titleOpacity.set(
-      withSequence(
-        withTiming(1, {
-          duration: reducedMotion ? 200 : 500,
-          easing: EASE_OUT,
-        }),
-        withDelay(
-          Math.max(0, ZOOM_AT - (reducedMotion ? 200 : 500) + 320),
-          withTiming(1, { duration: 10 }, (finished) => {
-            if (finished && onReveal) runOnJS(onReveal)();
-          }),
-        ),
-      ),
-    );
+    if (reducedMotion) {
+      strokeProgress.value = 1;
+      dotScale.value = 1;
+      wordmarkOpacity.value = 1;
+      wordmarkY.value = 0;
 
-    if (!reducedMotion) {
-      titleY.set(withTiming(0, { duration: 520, easing: EASE_OUT }));
-      ringScale.set(withTiming(1, { duration: 750, easing: EASE_OUT }));
+      contentOpacity.value = withTiming(1, {
+        duration: REDUCED_FADE_IN_DURATION,
+        easing: EASE_IN_OUT,
+      });
 
-      ringOpacity.set(
-        withSequence(
-          withTiming(1, { duration: 650, easing: EASE_OUT }),
-          withDelay(ZOOM_AT - 750, withTiming(0, { duration: 300 })),
+      containerOpacity.value = withDelay(
+        REDUCED_FADE_OUT_DELAY,
+        withTiming(
+          0,
+          { duration: REDUCED_FADE_OUT_DURATION, easing: EASE_IN_OUT },
+          (finished) => {
+            if (finished) runOnJS(notifyDone)();
+          },
         ),
       );
-      subOpacity.set(
-        withSequence(
-          withDelay(280, withTiming(1, { duration: 400, easing: EASE_OUT })),
-          withDelay(ZOOM_AT - 780, withTiming(0, { duration: 250 })),
-        ),
-      );
-
-      zoomScale.set(
-        withDelay(
-          ZOOM_AT,
-          withTiming(8, { duration: 750, easing: Easing.in(Easing.exp) }),
-        ),
-      );
-      zoomOpacity.set(
-        withDelay(ZOOM_AT + 400, withTiming(0, { duration: 350 })),
-      );
-    } else {
-      ringOpacity.set(withTiming(1, { duration: 200, easing: EASE_OUT }));
-      subOpacity.set(withTiming(1, { duration: 200, easing: EASE_OUT }));
+      return;
     }
 
-    fadeOut.set(
-      withDelay(
-        ZOOM_AT + 200,
-        withTiming(0, { duration: 320 }, (finished) => {
-          if (finished && onDone) runOnJS(onDone)();
-        }),
+    // 1. Draw open "C" ring (0 -> 700ms)
+    strokeProgress.value = withTiming(1, {
+      duration: STROKE_DURATION,
+      easing: EASE_IN_OUT,
+    });
+
+    // 2. Coral dot spring pop (700ms) + light haptic on landing
+    dotScale.value = withDelay(DOT_DELAY, withSpring(1, DOT_SPRING));
+    const hapticTimer = setTimeout(triggerLandingHaptic, DOT_LAND_HAPTIC_MS);
+
+    // 3. Wordmark fade + subtle rise (900 -> 1300ms)
+    wordmarkOpacity.value = withDelay(
+      WORDMARK_DELAY,
+      withTiming(1, { duration: WORDMARK_DURATION, easing: EASE_IN_OUT }),
+    );
+    wordmarkY.value = withDelay(
+      WORDMARK_DELAY,
+      withTiming(0, { duration: WORDMARK_DURATION, easing: EASE_IN_OUT }),
+    );
+
+    // 4. Hold 300ms then fade out together (1600 -> 1950ms) -> onDone
+    containerOpacity.value = withDelay(
+      FADE_OUT_DELAY,
+      withTiming(
+        0,
+        { duration: FADE_OUT_DURATION, easing: EASE_IN_OUT },
+        (finished) => {
+          if (finished) runOnJS(notifyDone)();
+        },
       ),
     );
+
+    return () => {
+      clearTimeout(hapticTimer);
+    };
   }, [
-    fadeOut,
-    onDone,
-    onReveal,
+    containerOpacity,
+    contentOpacity,
+    dotScale,
+    notifyDone,
+    ready,
     reducedMotion,
-    ringOpacity,
-    ringScale,
-    subOpacity,
-    titleOpacity,
-    titleY,
-    zoomOpacity,
-    zoomScale,
+    strokeProgress,
+    wordmarkOpacity,
+    wordmarkY,
   ]);
 
-  const titleStyle = useAnimatedStyle(() => ({
-    opacity: titleOpacity.get(),
-    transform: [{ translateY: titleY.get() }],
-  }));
-
-  const ringStyle = useAnimatedStyle(() => ({
-    opacity: ringOpacity.get(),
-    transform: [{ scale: ringScale.get() }],
-  }));
-
-  const subStyle = useAnimatedStyle(() => ({
-    opacity: subOpacity.get(),
-  }));
-
-  const zoomStyle = useAnimatedStyle(() => ({
-    opacity: zoomOpacity.get(),
-    transform: [{ scale: zoomScale.get() }],
-  }));
-
   const containerStyle = useAnimatedStyle(() => ({
-    opacity: fadeOut.get(),
+    opacity: containerOpacity.value,
+  }));
+
+  const contentStyle = useAnimatedStyle(() => ({
+    opacity: contentOpacity.value,
+  }));
+
+  const wordmarkStyle = useAnimatedStyle(() => ({
+    opacity: wordmarkOpacity.value,
+    transform: [{ translateY: wordmarkY.value }],
   }));
 
   return (
     <Animated.View
-      style={[styles.container, { backgroundColor: SPLASH.top }, containerStyle]}
+      style={[
+        styles.container,
+        { backgroundColor: SPLASH_COLORS.background },
+        containerStyle,
+      ]}
     >
-      <LinearGradient
-        colors={SPLASH.gradient}
-        locations={SPLASH.locations}
-        style={StyleSheet.absoluteFill}
-      />
-
-      <Animated.View pointerEvents="none" style={[styles.ringsWrap, ringStyle]}>
-        <View style={styles.ringOuter} />
-        <View style={styles.ringInner} />
+      <Animated.View style={[styles.center, contentStyle]}>
+        <View style={styles.lockup}>
+          <Logo
+            size={88}
+            ringColor={SPLASH_COLORS.text}
+            dotColor={SPLASH_COLORS.accent}
+            strokeProgress={strokeProgress}
+            dotScale={dotScale}
+          />
+          <Animated.View style={wordmarkStyle}>
+            <Wordmark
+              color={SPLASH_COLORS.text}
+              accentColor={SPLASH_COLORS.accent}
+            />
+          </Animated.View>
+        </View>
       </Animated.View>
-
-      <View style={styles.center}>
-        <Animated.View style={zoomStyle}>
-          <View
-            style={styles.wordmarkRow}
-            accessible
-            accessibilityLabel="CollaPub"
-          >
-            <Animated.View style={[styles.titleWrap, titleStyle]}>
-              <Text style={styles.titleFirst}>Colla</Text>
-              <Text style={styles.titleSecond}>Pub</Text>
-            </Animated.View>
-          </View>
-        </Animated.View>
-
-        <Animated.Text style={[styles.subtitle, subStyle]}>
-          CREATORS × BRANDS
-        </Animated.Text>
-      </View>
     </Animated.View>
   );
 }
@@ -172,60 +188,13 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  ringsWrap: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingBottom: 60,
-  },
-  ringOuter: {
-    position: "absolute",
-    width: 340,
-    height: 340,
-    borderRadius: 9999,
-    borderWidth: 1,
-    borderColor: SPLASH.ringPrimary,
-  },
-  ringInner: {
-    position: "absolute",
-    width: 220,
-    height: 220,
-    borderRadius: 9999,
-    borderWidth: 1,
-    borderColor: SPLASH.ringSecondary,
-  },
   center: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: 10,
   },
-  wordmarkRow: {
-    flexDirection: "row",
-    alignItems: "baseline",
-  },
-  titleWrap: {
-    flexDirection: "row",
-  },
-  titleFirst: {
-    fontFamily: "PlusJakartaSans_800ExtraBold",
-    fontSize: 44,
-    lineHeight: 52,
-    letterSpacing: -1.4,
-    color: SPLASH.text,
-  },
-  titleSecond: {
-    fontFamily: "PlusJakartaSans_700Bold",
-    fontSize: 44,
-    lineHeight: 52,
-    letterSpacing: -1.2,
-    color: SPLASH.primary,
-  },
-  subtitle: {
-    fontFamily: "Inter_500Medium",
-    fontSize: 11,
-    lineHeight: 16,
-    letterSpacing: 3,
-    color: SPLASH.subtitle,
+  lockup: {
+    alignItems: "center",
+    gap: SPACING.md,
   },
 });

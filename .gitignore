@@ -69,3 +69,7 @@ Thumbs.db
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json
+
+# AI Agent skills & design docs (not required to run/build the app)
+.agents/
+design-system/

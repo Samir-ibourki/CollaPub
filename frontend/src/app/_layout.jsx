@@ -4,39 +4,35 @@ import * as NativeSplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import {
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-  PlusJakartaSans_800ExtraBold,
-} from "@expo-google-fonts/plus-jakarta-sans";
+  Outfit_600SemiBold,
+  Outfit_700Bold,
+  Outfit_800ExtraBold,
+} from "@expo-google-fonts/outfit";
 import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-} from "@expo-google-fonts/inter";
+  WorkSans_400Regular,
+  WorkSans_500Medium,
+  WorkSans_600SemiBold,
+} from "@expo-google-fonts/work-sans";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import SplashOnboarding from "@/components/SplashOnboarding";
 import SplashScreen from "@/components/SplashScreen";
+import { COLORS } from "@/theme";
 
-// keep native splash visible until fonts finish loading
+// Keep native splash visible until fonts finish loading
 NativeSplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
-    PlusJakartaSans_800ExtraBold,
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
+    Outfit_600SemiBold,
+    Outfit_700Bold,
+    Outfit_800ExtraBold,
+    WorkSans_400Regular,
+    WorkSans_500Medium,
+    WorkSans_600SemiBold,
   });
 
-  const [revealOnboarding, setRevealOnboarding] = useState(false);
   const [splashDone, setSplashDone] = useState(false);
-
-  const handleSplashReveal = useCallback(() => {
-    setRevealOnboarding(true);
-  }, []);
 
   const handleSplashDone = useCallback(() => {
     setSplashDone(true);
@@ -54,17 +50,21 @@ export default function RootLayout() {
   }
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
+    <GestureHandlerRootView
+      style={{
+        flex: 1,
+        backgroundColor: splashDone
+          ? COLORS.light.introBackground
+          : COLORS.dark.background,
+      }}
+    >
       <SafeAreaProvider>
-        <StatusBar style="dark" />
+        <StatusBar style={splashDone ? "dark" : "light"} />
         <View style={StyleSheet.absoluteFill}>
-          <SplashOnboarding active={revealOnboarding} />
+          <SplashOnboarding active={splashDone} />
           {!splashDone && (
             <View style={StyleSheet.absoluteFill}>
-              <SplashScreen
-                onReveal={handleSplashReveal}
-                onDone={handleSplashDone}
-              />
+              <SplashScreen ready={appReady} onDone={handleSplashDone} />
             </View>
           )}
         </View>
