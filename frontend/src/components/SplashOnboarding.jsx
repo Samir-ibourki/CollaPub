@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { StatusBar } from "expo-status-bar";
@@ -10,6 +10,7 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withSpring,
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,6 +19,7 @@ import CollabCard, {
   CARD_RADIUS,
   collabCardStyles,
 } from "@/components/onboarding/CollabCard";
+import CtaShimmer from "@/components/onboarding/CtaShimmer";
 import OnboardingSteps from "@/components/onboarding/OnboardingSteps";
 import { useOnboardingAnimation } from "@/components/onboarding/useOnboardingAnimation";
 import { COLORS, FONTS, PALETTE, RADIUS, SPACING } from "@/theme";
@@ -54,25 +56,49 @@ export default function SplashOnboarding({
     sideStaggerY,
   } = layout;
 
+  const [ctaWidth, setCtaWidth] = useState(340);
   const ctaScale = useSharedValue(1);
   const ctaOpacity = useSharedValue(1);
+  const arrowX = useSharedValue(0);
 
   const ctaPressStyle = useAnimatedStyle(() => ({
     opacity: ctaOpacity.value,
     transform: [{ scale: ctaScale.value }],
   }));
 
+  const arrowStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: arrowX.value }],
+  }));
+
   const handleCtaPressIn = () => {
-    ctaOpacity.value = withTiming(0.88, { duration: 100, easing: PRESS_EASING });
+    ctaOpacity.value = withTiming(0.92, { duration: 90, easing: PRESS_EASING });
     if (!reduced) {
-      ctaScale.value = withTiming(0.98, { duration: 100, easing: PRESS_EASING });
+      ctaScale.value = withSpring(0.965, {
+        mass: 0.7,
+        damping: 14,
+        stiffness: 320,
+      });
+      arrowX.value = withSpring(5, {
+        mass: 0.6,
+        damping: 13,
+        stiffness: 340,
+      });
     }
   };
 
   const handleCtaPressOut = () => {
-    ctaOpacity.value = withTiming(1, { duration: 150, easing: PRESS_EASING });
+    ctaOpacity.value = withTiming(1, { duration: 140, easing: PRESS_EASING });
     if (!reduced) {
-      ctaScale.value = withTiming(1, { duration: 150, easing: PRESS_EASING });
+      ctaScale.value = withSpring(1, {
+        mass: 0.7,
+        damping: 10,
+        stiffness: 260,
+      });
+      arrowX.value = withSpring(0, {
+        mass: 0.7,
+        damping: 11,
+        stiffness: 280,
+      });
     }
   };
 
@@ -248,6 +274,7 @@ export default function SplashOnboarding({
         ]}
       >
         <AnimatedPressable
+          onLayout={(event) => setCtaWidth(event.nativeEvent.layout.width)}
           onPress={() => handleAction(onGetStarted)}
           onPressIn={handleCtaPressIn}
           onPressOut={handleCtaPressOut}
@@ -255,12 +282,15 @@ export default function SplashOnboarding({
           accessibilityLabel="Get Started"
           style={[styles.primaryBtn, ctaPressStyle]}
         >
+          <CtaShimmer active={actionsEnabled} width={ctaWidth} />
           <Text style={styles.primaryBtnText}>Get Started</Text>
-          <ArrowRightIcon
-            size={18}
-            weight="bold"
-            color={INTRO_COLORS.onPrimary}
-          />
+          <Animated.View style={arrowStyle}>
+            <ArrowRightIcon
+              size={18}
+              weight="bold"
+              color={INTRO_COLORS.onPrimary}
+            />
+          </Animated.View>
         </AnimatedPressable>
 
         <Pressable
@@ -346,6 +376,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: SPACING.sm,
+    overflow: "hidden",
   },
   primaryBtnText: {
     fontFamily: FONTS.headingSemiBold,
