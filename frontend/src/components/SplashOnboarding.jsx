@@ -18,6 +18,7 @@ import CollabCard, {
   CARD_RADIUS,
   collabCardStyles,
 } from "@/components/onboarding/CollabCard";
+import OnboardingSteps from "@/components/onboarding/OnboardingSteps";
 import { useOnboardingAnimation } from "@/components/onboarding/useOnboardingAnimation";
 import { COLORS, FONTS, PALETTE, RADIUS, SPACING } from "@/theme";
 import { BELOW_CARDS, IMG, SIDE_ROWS, TOP_CARD } from "@/utils/data";
@@ -189,17 +190,52 @@ export default function SplashOnboarding({
         </Animated.View>
       </Animated.View>
 
-      {/* Wordmark + tagline */}
+      {/* Subtle top safe-area fade once hero shrinks so cards never collide with status bar icons */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.topSafeFade,
+          { height: insets.top + 38 },
+          anim.neighborsStyle,
+        ]}
+      >
+        <LinearGradient
+          colors={[
+            INTRO_COLORS.introBackground,
+            INTRO_COLORS.introBackground,
+            "rgba(246, 247, 249, 0)",
+          ]}
+          locations={[0, 0.56, 1]}
+          style={StyleSheet.absoluteFill}
+        />
+      </Animated.View>
+
+      {/* Brand lockup + 3-step editorial flow centered cleanly between collage and CTA */}
       <View
         pointerEvents="none"
-        style={[styles.brandArea, { top: height * 0.5 }]}
+        style={[
+          styles.middleStage,
+          {
+            top: height * 0.41,
+            bottom: Math.max(insets.bottom, SPACING.lg) + 122,
+          },
+        ]}
       >
-        <Animated.Text style={[styles.brandName, anim.brandStyle]}>
-          C O L L A P U B
-        </Animated.Text>
-        <Animated.Text style={[styles.brandTagline, anim.taglineStyle]}>
-          Find the right creators for your brand.
-        </Animated.Text>
+        <View style={styles.brandArea}>
+          <Animated.Text style={[styles.brandName, anim.brandStyle]}>
+            C O L L A P U B
+          </Animated.Text>
+          <Animated.Text style={[styles.brandTagline, anim.taglineStyle]}>
+            Find the right creators for your brand.
+          </Animated.Text>
+        </View>
+
+        <OnboardingSteps
+          stepStyles={anim.stepStyles}
+          lineStyles={anim.lineStyles}
+          trackStyles={anim.trackStyles}
+          haloStyle={anim.haloStyle}
+        />
       </View>
 
       {/* Option 1 bottom CTA stack */}
@@ -260,12 +296,23 @@ const styles = StyleSheet.create({
     color: PALETTE.white,
     textAlign: "center",
   },
-  brandArea: {
+  topSafeFade: {
     position: "absolute",
-    left: SPACING.xl,
-    right: SPACING.xl,
+    top: 0,
+    left: 0,
+    right: 0,
+  },
+  middleStage: {
+    position: "absolute",
+    left: SPACING.lg,
+    right: SPACING.lg,
+    justifyContent: "space-evenly",
     alignItems: "center",
-    gap: 12,
+  },
+  brandArea: {
+    paddingHorizontal: SPACING.sm,
+    alignItems: "center",
+    gap: 10,
   },
   brandName: {
     fontFamily: FONTS.display,
