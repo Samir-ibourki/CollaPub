@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useRef } from "react";
 import { StyleSheet, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import Svg, {
+  Circle,
+  Defs,
+  Path,
+  RadialGradient,
+  Stop,
+} from "react-native-svg";
 import * as Haptics from "expo-haptics";
 import Animated, {
   Easing,
@@ -8,63 +16,138 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withDelay,
+  withSequence,
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import Logo from "@/components/brand/Logo";
 import Wordmark from "@/components/brand/Wordmark";
 import { COLORS, MOTION, SPACING } from "@/theme";
 
 const SPLASH_COLORS = COLORS.dark;
+const EASE_OUT = Easing.bezier(...MOTION.easeOut);
 const EASE_IN_OUT = Easing.bezier(...MOTION.easeInOut);
 
-// Concept C (Stroke Draw) timeline in ms (~2.0s total)
-const STROKE_DURATION = 700;
-const DOT_DELAY = 700;
-const DOT_LAND_HAPTIC_MS = 880;
-const WORDMARK_DELAY = 900;
-const WORDMARK_DURATION = 400;
-const WORDMARK_OFFSET_Y = 6;
-const FADE_OUT_DELAY = 1600;
-const FADE_OUT_DURATION = 350;
+// Geometry
+const R = 34;
+const STROKE = 5.5;
+const D = 18.5;
+const W = 120;
+const H = 84;
+const CX = W / 2;
+const CY = H / 2;
+const LENS_H = Math.sqrt(R * R - D * D);
+const LENS_PATH = `M ${CX} ${CY - LENS_H} A ${R} ${R} 0 0 1 ${CX} ${CY + LENS_H} A ${R} ${R} 0 0 1 ${CX} ${CY - LENS_H} Z`;
+const GLOW = 320;
+const RING_TRAVEL = 110;
 
-// Reduced-motion timeline in ms (800ms total)
-const REDUCED_FADE_IN_DURATION = 180;
-const REDUCED_FADE_OUT_DELAY = 620;
-const REDUCED_FADE_OUT_DURATION = 180;
+// Timeline
+const RINGS_DELAY = 80;
+const LENS_DELAY = 580;
+const PARTICLES_DELAY = 620;
+const HAPTIC_DELAY = 640;
+const WORDMARK_DELAY = 880;
+const FADE_OUT_DELAY = 1850;
+const FADE_OUT_DURATION = 340;
 
-const DOT_SPRING = {
-  mass: 0.8,
-  damping: 12,
-  stiffness: 180,
-};
+const REDUCED_FADE_IN = 160;
+const REDUCED_FADE_OUT_DELAY = 580;
+const REDUCED_FADE_OUT = 160;
+
+const SPRING_RING = { mass: 0.85, damping: 13, stiffness: 145 };
+const SPRING_LENS = { mass: 0.65, damping: 11, stiffness: 210 };
+const SPRING_SETTLE = { mass: 0.8, damping: 14, stiffness: 160 };
 
 function triggerLandingHaptic() {
-  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
 }
 
-/**
- * Editorial Obsidian normal-launch splash screen (Concept C: Stroke Draw).
- * Waits until `ready` (fonts loaded) before starting the draw, respects reduced
- * motion, and calls `onDone` once the exit fade finishes.
- */
+function Ring({ cx, color }) {
+  return (
+    <Svg width={W} height={H}>
+      <Circle
+        cx={cx}
+        cy={CY}
+        r={R}
+        stroke={color}
+        strokeWidth={STROKE}
+        fill="none"
+      />
+    </Svg>
+  );
+}
+
+// Simple particle
+function Particle({ index, progress }) {
+  const angle = (index / 8) * Math.PI * 2;
+  const distance = 42 + (index % 3) * 12;
+
+  const style = useAnimatedStyle(() => {
+    const p = progress.value;
+    const x = Math.cos(angle) * distance * p;
+    const y = Math.sin(angle) * distance * p;
+    const opacity = p < 0.3 ? p * 3 : 1 - (p - 0.3) * 1.4;
+    const scale = 0.4 + p * 0.9;
+
+    return {
+      opacity: Math.max(0, opacity),
+      transform: [
+        { translateX: x },
+        { translateY: y },
+        { scale },
+      ],
+    };
+  });
+
+  return (
+    <Animated.View style={[styles.particle, style]}>
+      <View
+        style={[
+          styles.particleDot,
+          { backgroundColor: SPLASH_COLORS.accent },
+        ]}
+      />
+    </Animated.View>
+  );
+}
+
 export default function SplashScreen({ ready = true, onDone }) {
   const reducedMotion = useReducedMotion();
   const hasStartedRef = useRef(false);
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
 
-  const strokeProgress = useSharedValue(reducedMotion ? 1 : 0);
-  const dotScale = useSharedValue(reducedMotion ? 1 : 0);
+  // Rings
+  const leftX = useSharedValue(reducedMotion ? 0 : -RING_TRAVEL);
+  const rightX = useSharedValue(reducedMotion ? 0 : RING_TRAVEL);
+  const leftRot = useSharedValue(reducedMotion ? 0 : -28);
+  const rightRot = useSharedValue(reducedMotion ? 0 : 28);
+  const leftScale = useSharedValue(reducedMotion ? 1 : 0.55);
+  const rightScale = useSharedValue(reducedMotion ? 1 : 0.55);
+  const ringsOpacity = useSharedValue(reducedMotion ? 1 : 0);
+
+  // Lens + glow
+  const lensScale = useSharedValue(reducedMotion ? 1 : 0.2);
+  const lensOpacity = useSharedValue(reducedMotion ? 1 : 0);
+  const glowProgress = useSharedValue(reducedMotion ? 1 : 0);
+
+  // Mark settle
+  const markScale = useSharedValue(reducedMotion ? 1 : 0.92);
+
+  // Particles
+  const particlesProgress = useSharedValue(0);
+
+  // Wordmark
   const wordmarkOpacity = useSharedValue(reducedMotion ? 1 : 0);
-  const wordmarkY = useSharedValue(reducedMotion ? 0 : WORDMARK_OFFSET_Y);
+  const wordmarkY = useSharedValue(reducedMotion ? 0 : 18);
+  const wordmarkScale = useSharedValue(reducedMotion ? 1 : 0.94);
+
+  // Global
   const contentOpacity = useSharedValue(reducedMotion ? 0 : 1);
   const containerOpacity = useSharedValue(1);
+  const hapticTick = useSharedValue(0);
 
   const notifyDone = useCallback(() => {
-    if (onDoneRef.current) {
-      onDoneRef.current();
-    }
+    if (onDoneRef.current) onDoneRef.current();
   }, []);
 
   useEffect(() => {
@@ -72,21 +155,15 @@ export default function SplashScreen({ ready = true, onDone }) {
     hasStartedRef.current = true;
 
     if (reducedMotion) {
-      strokeProgress.value = 1;
-      dotScale.value = 1;
-      wordmarkOpacity.value = 1;
-      wordmarkY.value = 0;
-
       contentOpacity.value = withTiming(1, {
-        duration: REDUCED_FADE_IN_DURATION,
+        duration: REDUCED_FADE_IN,
         easing: EASE_IN_OUT,
       });
-
       containerOpacity.value = withDelay(
         REDUCED_FADE_OUT_DELAY,
         withTiming(
           0,
-          { duration: REDUCED_FADE_OUT_DURATION, easing: EASE_IN_OUT },
+          { duration: REDUCED_FADE_OUT, easing: EASE_IN_OUT },
           (finished) => {
             if (finished) runOnJS(notifyDone)();
           },
@@ -95,27 +172,75 @@ export default function SplashScreen({ ready = true, onDone }) {
       return;
     }
 
-    // 1. Draw open "C" ring (0 -> 700ms)
-    strokeProgress.value = withTiming(1, {
-      duration: STROKE_DURATION,
-      easing: EASE_IN_OUT,
-    });
+    // === 1. Rings fly in hard ===
+    leftX.value = withDelay(RINGS_DELAY, withSpring(0, SPRING_RING));
+    rightX.value = withDelay(RINGS_DELAY, withSpring(0, SPRING_RING));
+    leftRot.value = withDelay(RINGS_DELAY, withSpring(0, SPRING_RING));
+    rightRot.value = withDelay(RINGS_DELAY, withSpring(0, SPRING_RING));
+    leftScale.value = withDelay(RINGS_DELAY, withSpring(1, SPRING_RING));
+    rightScale.value = withDelay(RINGS_DELAY, withSpring(1, SPRING_RING));
+    ringsOpacity.value = withDelay(
+      RINGS_DELAY,
+      withTiming(1, { duration: 320, easing: EASE_OUT }),
+    );
 
-    // 2. Coral dot spring pop (700ms) + light haptic on landing
-    dotScale.value = withDelay(DOT_DELAY, withSpring(1, DOT_SPRING));
-    const hapticTimer = setTimeout(triggerLandingHaptic, DOT_LAND_HAPTIC_MS);
+    // === 2. Lens strong pop ===
+    lensOpacity.value = withDelay(
+      LENS_DELAY,
+      withTiming(1, { duration: 160, easing: EASE_OUT }),
+    );
+    lensScale.value = withDelay(
+      LENS_DELAY,
+      withSequence(
+        withSpring(1.18, SPRING_LENS),
+        withSpring(1, SPRING_SETTLE),
+      ),
+    );
 
-    // 3. Wordmark fade + subtle rise (900 -> 1300ms)
+    // Glow expands strongly
+    glowProgress.value = withDelay(
+      LENS_DELAY,
+      withTiming(1, { duration: 700, easing: EASE_OUT }),
+    );
+
+    // Particles burst
+    particlesProgress.value = withDelay(
+      PARTICLES_DELAY,
+      withTiming(1, { duration: 680, easing: EASE_OUT }),
+    );
+
+    // Mark settles with bounce
+    markScale.value = withDelay(
+      LENS_DELAY + 40,
+      withSequence(
+        withSpring(1.04, { mass: 0.7, damping: 12, stiffness: 180 }),
+        withSpring(1, SPRING_SETTLE),
+      ),
+    );
+
+    // Haptic
+    hapticTick.value = withDelay(
+      HAPTIC_DELAY,
+      withTiming(1, { duration: 1 }, (finished) => {
+        if (finished) runOnJS(triggerLandingHaptic)();
+      }),
+    );
+
+    // === 3. Wordmark ===
     wordmarkOpacity.value = withDelay(
       WORDMARK_DELAY,
-      withTiming(1, { duration: WORDMARK_DURATION, easing: EASE_IN_OUT }),
+      withTiming(1, { duration: 420, easing: EASE_OUT }),
     );
     wordmarkY.value = withDelay(
       WORDMARK_DELAY,
-      withTiming(0, { duration: WORDMARK_DURATION, easing: EASE_IN_OUT }),
+      withSpring(0, { mass: 0.85, damping: 14, stiffness: 130 }),
+    );
+    wordmarkScale.value = withDelay(
+      WORDMARK_DELAY,
+      withSpring(1, { mass: 0.85, damping: 14, stiffness: 130 }),
     );
 
-    // 4. Hold 300ms then fade out together (1600 -> 1950ms) -> onDone
+    // === 4. Exit ===
     containerOpacity.value = withDelay(
       FADE_OUT_DELAY,
       withTiming(
@@ -126,22 +251,31 @@ export default function SplashScreen({ ready = true, onDone }) {
         },
       ),
     );
-
-    return () => {
-      clearTimeout(hapticTimer);
-    };
   }, [
     containerOpacity,
     contentOpacity,
-    dotScale,
+    glowProgress,
+    hapticTick,
+    leftRot,
+    leftScale,
+    leftX,
+    lensOpacity,
+    lensScale,
+    markScale,
     notifyDone,
+    particlesProgress,
     ready,
     reducedMotion,
-    strokeProgress,
+    ringsOpacity,
+    rightRot,
+    rightScale,
+    rightX,
     wordmarkOpacity,
+    wordmarkScale,
     wordmarkY,
   ]);
 
+  // Styles
   const containerStyle = useAnimatedStyle(() => ({
     opacity: containerOpacity.value,
   }));
@@ -150,10 +284,48 @@ export default function SplashScreen({ ready = true, onDone }) {
     opacity: contentOpacity.value,
   }));
 
+  const leftRingStyle = useAnimatedStyle(() => ({
+    opacity: ringsOpacity.value,
+    transform: [
+      { translateX: leftX.value },
+      { rotate: `${leftRot.value}deg` },
+      { scale: leftScale.value },
+    ],
+  }));
+
+  const rightRingStyle = useAnimatedStyle(() => ({
+    opacity: ringsOpacity.value,
+    transform: [
+      { translateX: rightX.value },
+      { rotate: `${rightRot.value}deg` },
+      { scale: rightScale.value },
+    ],
+  }));
+
+  const lensStyle = useAnimatedStyle(() => ({
+    opacity: lensOpacity.value,
+    transform: [{ scale: lensScale.value }],
+  }));
+
+  const glowStyle = useAnimatedStyle(() => ({
+    opacity: glowProgress.value * 0.85,
+    transform: [{ scale: 0.55 + 0.55 * glowProgress.value }],
+  }));
+
+  const markStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: markScale.value }],
+  }));
+
   const wordmarkStyle = useAnimatedStyle(() => ({
     opacity: wordmarkOpacity.value,
-    transform: [{ translateY: wordmarkY.value }],
+    transform: [
+      { translateY: wordmarkY.value },
+      { scale: wordmarkScale.value },
+    ],
   }));
+
+  const ringColor = SPLASH_COLORS.text;
+  const accent = SPLASH_COLORS.accent;
 
   return (
     <Animated.View
@@ -163,20 +335,65 @@ export default function SplashScreen({ ready = true, onDone }) {
         containerStyle,
       ]}
     >
+      <StatusBar style="light" />
+
       <Animated.View style={[styles.center, contentStyle]}>
-        <View style={styles.lockup}>
-          <Logo
-            size={88}
-            ringColor={SPLASH_COLORS.text}
-            dotColor={SPLASH_COLORS.accent}
-            strokeProgress={strokeProgress}
-            dotScale={dotScale}
-          />
+        <View
+          style={styles.lockup}
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel="CollaPub"
+        >
+          <Animated.View style={[styles.mark, markStyle]}>
+            {/* Strong coral glow */}
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.glow, glowStyle]}
+            >
+              <Svg width={GLOW} height={GLOW}>
+                <Defs>
+                  <RadialGradient id="glow" cx="50%" cy="50%" r="50%">
+                    <Stop offset="0" stopColor={accent} stopOpacity="0.42" />
+                    <Stop offset="0.4" stopColor={accent} stopOpacity="0.14" />
+                    <Stop offset="1" stopColor={accent} stopOpacity="0" />
+                  </RadialGradient>
+                </Defs>
+                <Circle
+                  cx={GLOW / 2}
+                  cy={GLOW / 2}
+                  r={GLOW / 2}
+                  fill="url(#glow)"
+                />
+              </Svg>
+            </Animated.View>
+
+            {/* Particles */}
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+              <Particle
+                key={i}
+                index={i}
+                progress={particlesProgress}
+              />
+            ))}
+
+            {/* Rings */}
+            <Animated.View style={[styles.layer, leftRingStyle]}>
+              <Ring cx={CX - D} color={ringColor} />
+            </Animated.View>
+            <Animated.View style={[styles.layer, rightRingStyle]}>
+              <Ring cx={CX + D} color={ringColor} />
+            </Animated.View>
+
+            {/* Lens */}
+            <Animated.View style={[styles.layer, lensStyle]}>
+              <Svg width={W} height={H}>
+                <Path d={LENS_PATH} fill={accent} />
+              </Svg>
+            </Animated.View>
+          </Animated.View>
+
           <Animated.View style={wordmarkStyle}>
-            <Wordmark
-              color={SPLASH_COLORS.text}
-              accentColor={SPLASH_COLORS.accent}
-            />
+            <Wordmark color={SPLASH_COLORS.text} accentColor={accent} />
           </Animated.View>
         </View>
       </Animated.View>
@@ -195,6 +412,38 @@ const styles = StyleSheet.create({
   },
   lockup: {
     alignItems: "center",
-    gap: SPACING.md,
+    gap: SPACING.lg,
+  },
+  mark: {
+    width: W,
+    height: H,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  layer: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    width: W,
+    height: H,
+  },
+  glow: {
+    position: "absolute",
+    width: GLOW,
+    height: GLOW,
+    left: (W - GLOW) / 2,
+    top: (H - GLOW) / 2,
+  },
+  particle: {
+    position: "absolute",
+    width: 8,
+    height: 8,
+    left: W / 2 - 4,
+    top: H / 2 - 4,
+  },
+  particleDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
   },
 });
