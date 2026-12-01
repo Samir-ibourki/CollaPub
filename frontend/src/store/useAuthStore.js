@@ -10,6 +10,7 @@ export const useAuthStore = create(
             isAuthenticated: false,
             hasCompletedOnboarding: false,
             isHydrated: false,
+            splashDone: false,
 
             login: (user, token) => {
                 set({
@@ -31,6 +32,10 @@ export const useAuthStore = create(
                 set({ hasCompletedOnboarding: true })
             },
 
+            setSplashDone: () => {
+                set({ splashDone: true })
+            },
+
             setHydrated: (state) => {
                 set({ isHydrated: state })
             },
@@ -40,6 +45,12 @@ export const useAuthStore = create(
         {
             name: "auth-storage",
             storage: createJSONStorage(() => AsyncStorage),
+            partialize: (state) => ({
+                user: state.user,
+                token: state.token,
+                isAuthenticated: state.isAuthenticated,
+                hasCompletedOnboarding: state.hasCompletedOnboarding,
+            }),
             onRehydrateStorage: () => (state) => {
                 state?.setHydrated(true)
             }

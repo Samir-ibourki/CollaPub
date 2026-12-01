@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import * as NativeSplashScreen from "expo-splash-screen";
-import { Stack, useRouter } from "expo-router";
+import { Stack, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import {
@@ -17,8 +17,8 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import SplashOnboarding from "@/components/SplashOnboarding";
 import SplashScreen from "@/components/SplashScreen";
+import { useAuthStore } from "@/store/useAuthStore";
 import { COLORS, useTheme } from "@/theme";
 
 const queryClient = new QueryClient();
@@ -27,7 +27,7 @@ const queryClient = new QueryClient();
 NativeSplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
-  const router = useRouter();
+  const pathname = usePathname();
   const { colors, isDark } = useTheme();
   const [fontsLoaded, fontError] = useFonts({
     Outfit_600SemiBold,
@@ -38,22 +38,13 @@ export default function RootLayout() {
     WorkSans_600SemiBold,
   });
 
-  const [splashDone, setSplashDone] = useState(false);
-  const [introDone, setIntroDone] = useState(false);
+  const splashDone = useAuthStore((s) => s.splashDone);
+  const setSplashDone = useAuthStore((s) => s.setSplashDone);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
 
   const handleSplashDone = useCallback(() => {
-    setSplashDone(true);
-  }, []);
-
-  const handleGetStarted = useCallback(() => {
-    router.replace("/register");
-    setIntroDone(true);
-  }, [router]);
-
-  const handleSignIn = useCallback(() => {
-    router.replace("/login");
-    setIntroDone(true);
-  }, [router]);
+    setSplashDone();
+  }, [setSplashDone]);
 
   const appReady = fontsLoaded || Boolean(fontError);
 
@@ -66,13 +57,15 @@ export default function RootLayout() {
     return null;
   }
 
-  const rootBg = introDone
+  const showingOnboarding = pathname === "/" && !isAuthenticated;
+
+  const rootBg = !showingOnboarding
     ? colors.background
     : splashDone
       ? COLORS.light.introBackground
       : COLORS.dark.background;
 
-  const statusBarStyle = introDone
+  const statusBarStyle = !showingOnboarding
     ? isDark
       ? "light"
       : "dark"
@@ -90,15 +83,6 @@ export default function RootLayout() {
               <Stack.Screen name="index" />
               <Stack.Screen name="(auth)" />
             </Stack>
-            {!introDone && (
-              <View style={StyleSheet.absoluteFill}>
-                <SplashOnboarding
-                  active={splashDone}
-                  onGetStarted={handleGetStarted}
-                  onSignIn={handleSignIn}
-                />
-              </View>
-            )}
             {!splashDone && (
               <View style={StyleSheet.absoluteFill}>
                 <SplashScreen ready={appReady} onDone={handleSplashDone} />
