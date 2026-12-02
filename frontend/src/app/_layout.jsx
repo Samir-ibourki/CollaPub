@@ -58,20 +58,25 @@ export default function RootLayout() {
   }
 
   const showingOnboarding = pathname === "/" && !isAuthenticated;
+  const isAuthRoute = pathname === "/login" || pathname === "/register";
 
-  const rootBg = !showingOnboarding
-    ? colors.background
-    : splashDone
-      ? COLORS.light.introBackground
-      : COLORS.dark.background;
+  const rootBg = isAuthRoute
+    ? "#F8F8FA"
+    : !showingOnboarding
+      ? colors.background
+      : splashDone
+        ? COLORS.light.introBackground
+        : COLORS.dark.background;
 
-  const statusBarStyle = !showingOnboarding
-    ? isDark
-      ? "light"
-      : "dark"
-    : splashDone
-      ? "dark"
-      : "light";
+  const statusBarStyle = isAuthRoute
+    ? "dark"
+    : !showingOnboarding
+      ? isDark
+        ? "light"
+        : "dark"
+      : splashDone
+        ? "dark"
+        : "light";
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: rootBg }}>

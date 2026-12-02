@@ -55,3 +55,51 @@ export const SIDE_ROWS = [
     right: { id: "sr6", eyebrow: "TRAVEL", title: "Retreat", source: IMG.c4 },
   },
 ];
+
+
+export const TEXT = {
+  email: "Email address",
+  emailPlaceholder: "you@example.com",
+  password: "Password",
+  passwordPlaceholder: "Enter your password",
+  forgot: "Forgot password?",
+  submit: "Sign in",
+  noAccount: "New to CollaPub?",
+  createAccount: "Create account",
+  errEmailRequired: "Enter your email address.",
+  errEmailInvalid: "Enter a valid email, like you@example.com.",
+  errPasswordRequired: "Enter your password.",
+  errGeneric: "We could not sign you in. Check your details and try again.",
+};
+export const AUTH_COLORS = {
+  violet: "#8547F5",
+  deepViolet: "#6736D8",
+  softLavender: "#E9DDFE",
+  lightLavender: "#F4EEFF",
+  lavenderMid: "#C9A9FF",
+  background: "#F8F8FA",
+  white: "#FFFFFF",
+  inputBg: "#EEEEF2",
+  border: "#E2E3EA",
+  socialBorder: "#DFDFE6",
+  text: "#111116",
+  textSecondary: "#777B89",
+  icon: "#4B4F5C",
+  danger: "#DC2626",
+  dangerBg: "#FEF2F2",
+  warning: "#D97706",
+  success: "#16A34A",
+};
+
+const TEXTlog = {
+  emailPlaceholder: "Email address",
+  passwordPlaceholder: "Password",
+  forgot: "Forgot password?",
+  submit: "Sign in",
+  noAccount: "Don\u2019t have an account?",
+  createAccount: "Create account",
+  errEmailRequired: "Enter your email address.",
+  errEmailInvalid: "Enter a valid email, like you@example.com.",
+  errPasswordRequired: "Enter your password.",
+  errGeneric: "We could not sign you in. Check your details and try again.",
+};
