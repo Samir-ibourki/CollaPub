@@ -9,6 +9,7 @@ export const IMG = {
   c8: require("../../assets/img8.jpg"),
   c9: require("../../assets/img9.jpg"),
   c10: require("../../assets/img10.jpg"),
+  loginHero: require("../../assets/login-hero.jpg"),
 };
 
 export const TOP_CARD = {

@@ -9,8 +9,11 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from "react-native";
 import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import { useRouter } from "expo-router";
 import Animated, { FadeInDown, useReducedMotion } from "react-native-reanimated";
@@ -18,24 +21,24 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Ionicons } from "@expo/vector-icons";
-import {
-  CollaPubInlineBrand,
-  GoogleMark,
-  VioletCornerRibbon,
-} from "@/components/auth/AuthSvg";
+import { GoogleMark } from "@/components/auth/AuthSvg";
 import FormInput from "@/components/auth/FormInput";
 import { getApiErrorMessage, useLogin } from "@/hooks/useAuth";
 import { useAuthStore } from "@/store/useAuthStore";
 import useUserStore from "@/store/useStore";
 import { FONTS } from "@/theme";
 import { AUTH_COLORS, inputStyles } from "@/theme/inputStyles";
+import { IMG } from "@/utils/data";
 import { loginSchema } from "@/utils/ValidationZod";
 
 export default function LoginScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const reduced = useReducedMotion();
   const passwordRef = useRef(null);
+
+  const heroHeight = Math.round(Math.min(Math.max(height * 0.37, 250), 340));
 
   const [serverError, setServerError] = useState("");
   const { mutateAsync: loginUser, isPending } = useLogin();
@@ -87,7 +90,6 @@ export default function LoginScreen() {
   return (
     <View style={styles.root}>
       <StatusBar style="dark" />
-      <VioletCornerRibbon />
 
       <KeyboardAvoidingView
         style={styles.flex}
@@ -95,172 +97,206 @@ export default function LoginScreen() {
       >
         <ScrollView
           style={styles.flex}
-          contentContainerStyle={[
-            styles.content,
-            {
-              paddingTop: insets.top + 38,
-              paddingBottom: Math.max(insets.bottom, 16) + 18,
-            },
-          ]}
+          contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
           showsVerticalScrollIndicator={false}
+          bounces={false}
         >
-          <Animated.View entering={reduced ? undefined : FadeInDown.duration(340)}>
-            <CollaPubInlineBrand />
-          </Animated.View>
-
-          <Animated.View
-            entering={reduced ? undefined : FadeInDown.delay(60).duration(380)}
-            style={styles.header}
-          >
-            <Text style={styles.title} accessibilityRole="header">
-              Welcome back
-            </Text>
-            <Text style={styles.subtitle}>
-              Sign in to continue your journey
-            </Text>
-          </Animated.View>
-
-          <Animated.View
-            entering={reduced ? undefined : FadeInDown.delay(110).duration(400)}
-          >
-            {serverError ? (
-              <View style={styles.errorBanner} accessibilityRole="alert">
-                <Ionicons name="alert-circle" size={18} color={AUTH_COLORS.danger} />
-                <Text style={styles.errorText}>{serverError}</Text>
-              </View>
-            ) : null}
-
-            <Controller
-              control={control}
-              name="email"
-              render={({ field: { onChange, onBlur, value } }) => (
-                <FormInput
-                  iconName="mail-outline"
-                  placeholder="Email address"
-                  value={value}
-                  onChangeText={onChange}
-                  onBlur={onBlur}
-                  error={errors.email?.message}
-                  keyboardType="email-address"
-                  returnKeyType="next"
-                  onSubmitEditing={() => passwordRef.current?.focus()}
-                  blurOnSubmit={false}
-                />
-              )}
+          {/* ===== HERO ===== */}
+          <View style={[styles.heroWrap, { height: heroHeight }]}>
+            <Image
+              source={IMG.loginHero}
+              style={StyleSheet.absoluteFill}
+              contentFit="cover"
+              contentPosition="top"
             />
 
-            <Controller
-              control={control}
-              name="password"
-              render={({ field: { onChange, onBlur, value } }) => (
-                <FormInput
-                  inputRef={passwordRef}
-                  iconName="lock-closed-outline"
-                  placeholder="Password"
-                  value={value}
-                  onChangeText={onChange}
-                  onBlur={onBlur}
-                  error={errors.password?.message}
-                  secureTextEntry
-                  showPassword={showPassword}
-                  setShowPassword={setShowPassword}
-                  returnKeyType="done"
-                  onSubmitEditing={handleSubmit(onSubmit, onInvalid)}
-                />
-              )}
+            {/* Soft fade into sheet */}
+            <LinearGradient
+              colors={[
+                "transparent",
+                "rgba(250,250,250,0.3)",
+                "rgba(250,250,250,0.85)",
+                AUTH_COLORS.background,
+              ]}
+              locations={[0.4, 0.65, 0.88, 1]}
+              style={StyleSheet.absoluteFill}
             />
 
-            <View style={styles.forgotRow}>
+            {/* Top bar */}
+            <View style={[styles.heroTopBar, { top: insets.top + 8 }]}>
+              {router.canGoBack() ? (
+                <Pressable
+                  onPress={() => router.back()}
+                  hitSlop={10}
+                  style={({ pressed }) => [
+                    styles.backBtn,
+                    pressed && { opacity: 0.7 },
+                  ]}
+                >
+                  <Ionicons name="chevron-back" size={20} color="#111" />
+                </Pressable>
+              ) : (
+                <View style={{ width: 38 }} />
+              )}
+
+              <Text style={styles.brand}>COLLAPUB</Text>
+              <View style={{ width: 38 }} />
+            </View>
+          </View>
+
+          {/* ===== SHEET ===== */}
+          <View
+            style={[
+              styles.sheet,
+              { paddingBottom: Math.max(insets.bottom, 20) + 12 },
+            ]}
+          >
+            {/* Header */}
+            <Animated.View
+              entering={reduced ? undefined : FadeInDown.duration(400)}
+              style={styles.header}
+            >
+              <Text style={styles.title}>
+                Welcome{"\n"}back
+                <Text style={styles.dot}>.</Text>
+              </Text>
+              <Text style={styles.subtitle}>
+                Sign in to discover your next collaboration.
+              </Text>
+            </Animated.View>
+
+            {/* Form */}
+            <Animated.View
+              entering={reduced ? undefined : FadeInDown.delay(80).duration(420)}
+            >
+              {serverError ? (
+                <View style={styles.errorBanner}>
+                  <Ionicons name="alert-circle" size={17} color={AUTH_COLORS.danger} />
+                  <Text style={styles.errorText}>{serverError}</Text>
+                </View>
+              ) : null}
+
+              <Controller
+                control={control}
+                name="email"
+                render={({ field: { onChange, onBlur, value } }) => (
+                  <FormInput
+                    iconName="mail-outline"
+                    placeholder="Email address"
+                    value={value}
+                    onChangeText={onChange}
+                    onBlur={onBlur}
+                    error={errors.email?.message}
+                    keyboardType="email-address"
+                    returnKeyType="next"
+                    onSubmitEditing={() => passwordRef.current?.focus()}
+                    blurOnSubmit={false}
+                  />
+                )}
+              />
+
+              <Controller
+                control={control}
+                name="password"
+                render={({ field: { onChange, onBlur, value } }) => (
+                  <FormInput
+                    inputRef={passwordRef}
+                    iconName="lock-closed-outline"
+                    placeholder="Password"
+                    value={value}
+                    onChangeText={onChange}
+                    onBlur={onBlur}
+                    error={errors.password?.message}
+                    secureTextEntry
+                    showPassword={showPassword}
+                    setShowPassword={setShowPassword}
+                    returnKeyType="done"
+                    onSubmitEditing={handleSubmit(onSubmit, onInvalid)}
+                  />
+                )}
+              />
+
+              {/* Forgot */}
               <Pressable
                 onPress={() =>
                   Alert.alert("Coming soon", "Password reset is not available yet.")
                 }
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Forgot password?"
                 style={styles.forgotBtn}
               >
                 <Text style={styles.forgotText}>Forgot password?</Text>
               </Pressable>
-            </View>
 
+              {/* Primary button */}
+              <Pressable
+                onPress={handleSubmit(onSubmit, onInvalid)}
+                disabled={isPending}
+                style={({ pressed }) => [
+                  styles.primaryBtn,
+                  isPending && { opacity: 0.75 },
+                  pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
+                ]}
+              >
+                {isPending ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <View style={styles.primaryRow}>
+                    <Text style={styles.primaryText}>Sign in</Text>
+                    <Ionicons name="arrow-forward" size={18} color="#fff" />
+                  </View>
+                )}
+              </Pressable>
+
+              {/* Divider */}
+              <View style={styles.divider}>
+                <View style={styles.line} />
+                <Text style={styles.orText}>or continue with</Text>
+                <View style={styles.line} />
+              </View>
+
+              {/* Social */}
+              <View style={styles.socialRow}>
+                <Pressable
+                  onPress={() => handleSocial("Google")}
+                  style={({ pressed }) => [
+                    styles.socialBtn,
+                    pressed && { opacity: 0.7 },
+                  ]}
+                >
+                  <GoogleMark size={18} />
+                  <Text style={styles.socialText}>Google</Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => handleSocial("Apple")}
+                  style={({ pressed }) => [
+                    styles.socialBtn,
+                    pressed && { opacity: 0.7 },
+                  ]}
+                >
+                  <Ionicons name="logo-apple" size={19} color="#111" />
+                  <Text style={styles.socialText}>Apple</Text>
+                </Pressable>
+              </View>
+            </Animated.View>
+
+            <View style={styles.spacer} />
+
+            {/* Footer */}
             <Pressable
-              onPress={handleSubmit(onSubmit, onInvalid)}
-              disabled={isPending}
-              accessibilityRole="button"
-              accessibilityLabel="Sign in"
+              onPress={() => router.replace("/register")}
               style={({ pressed }) => [
-                styles.primaryBtn,
-                isPending && { opacity: 0.7 },
-                pressed && { opacity: 0.9, transform: [{ scale: 0.985 }] },
+                styles.footer,
+                pressed && { opacity: 0.7 },
               ]}
             >
-              {isPending ? (
-                <ActivityIndicator color={AUTH_COLORS.white} />
-              ) : (
-                <View style={styles.primaryRow}>
-                  <Text style={styles.primaryText}>Sign in</Text>
-                  <Ionicons
-                    name="arrow-forward"
-                    size={18}
-                    color={AUTH_COLORS.white}
-                  />
-                </View>
-              )}
+              <Text style={styles.footerText}>
+                New to CollaPub?{" "}
+                <Text style={styles.footerLink}>Create account</Text>
+              </Text>
             </Pressable>
-
-            <View style={inputStyles.divider} accessibilityElementsHidden>
-              <View style={inputStyles.dividerLine} />
-              <Text style={inputStyles.dividerText}>or continue with</Text>
-              <View style={inputStyles.dividerLine} />
-            </View>
-
-            <View style={styles.socialRow}>
-              <Pressable
-                onPress={() => handleSocial("Google")}
-                accessibilityRole="button"
-                accessibilityLabel="Continue with Google"
-                style={({ pressed }) => [
-                  styles.socialBtn,
-                  pressed && { opacity: 0.75 },
-                ]}
-              >
-                <GoogleMark size={18} />
-                <Text style={styles.socialText}>Google</Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => handleSocial("Apple")}
-                accessibilityRole="button"
-                accessibilityLabel="Continue with Apple"
-                style={({ pressed }) => [
-                  styles.socialBtn,
-                  pressed && { opacity: 0.75 },
-                ]}
-              >
-                <Ionicons name="logo-apple" size={19} color={AUTH_COLORS.text} />
-                <Text style={styles.socialText}>Apple</Text>
-              </Pressable>
-            </View>
-          </Animated.View>
-
-          <View style={styles.spacer} />
-
-          <Pressable
-            onPress={() => router.replace("/register")}
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.footerBtn,
-              pressed && { opacity: 0.65 },
-            ]}
-          >
-            <Text style={styles.footerPrompt}>
-              {"Don\u2019t have an account? "}
-              <Text style={styles.footerAction}>Create account</Text>
-            </Text>
-          </Pressable>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -275,92 +311,151 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  content: {
+  scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: 26,
   },
+
+  // Hero
+  heroWrap: {
+    width: "100%",
+    position: "relative",
+    overflow: "hidden",
+  },
+  heroTopBar: {
+    position: "absolute",
+    left: 20,
+    right: 20,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "rgba(255,255,255,0.9)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  brand: {
+    fontFamily: FONTS.headingBold,
+    fontSize: 13,
+    letterSpacing: 3.5,
+    color: "#111",
+  },
+
+  // Sheet
+  sheet: {
+    flex: 1,
+    marginTop: -36,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    backgroundColor: AUTH_COLORS.background,
+    paddingHorizontal: 24,
+    paddingTop: 28,
+  },
+
+  // Header
   header: {
-    marginTop: 28,
     marginBottom: 28,
   },
   title: {
     fontFamily: FONTS.display,
-    fontSize: 40,
-    lineHeight: 45,
-    letterSpacing: -1.3,
-    color: AUTH_COLORS.text,
+    fontSize: 38,
+    lineHeight: 42,
+    letterSpacing: -1.4,
+    color: "#111",
+  },
+  dot: {
+    color: AUTH_COLORS.violet,
   },
   subtitle: {
     fontFamily: FONTS.body,
-    fontSize: 16,
+    fontSize: 15,
     lineHeight: 22,
     color: AUTH_COLORS.textSecondary,
-    marginTop: 10,
+    marginTop: 8,
   },
+
+  // Error
   errorBanner: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     backgroundColor: AUTH_COLORS.dangerBg,
-    borderColor: AUTH_COLORS.danger,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 14,
+    borderRadius: 14,
+    padding: 13,
+    marginBottom: 16,
   },
   errorText: {
     flex: 1,
     fontFamily: FONTS.bodyMedium,
     fontSize: 13,
-    lineHeight: 18,
     color: AUTH_COLORS.danger,
   },
-  forgotRow: {
-    alignItems: "flex-end",
-    marginTop: -4,
-    marginBottom: 20,
-  },
+
+  // Forgot
   forgotBtn: {
-    minHeight: 36,
-    justifyContent: "center",
-    paddingHorizontal: 2,
+    alignSelf: "flex-end",
+    marginTop: 4,
+    marginBottom: 22,
+    paddingVertical: 4,
   },
   forgotText: {
-    fontFamily: FONTS.bodyMedium,
+    fontFamily: FONTS.bodySemiBold,
     fontSize: 14,
-    lineHeight: 18,
-    color: AUTH_COLORS.deepViolet,
+    color: AUTH_COLORS.violet,
   },
+
+  // Primary
   primaryBtn: {
-    minHeight: 56,
-    borderRadius: 9999,
-    backgroundColor: AUTH_COLORS.text,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: "#111",
     alignItems: "center",
     justifyContent: "center",
   },
   primaryRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
     gap: 8,
   },
   primaryText: {
     fontFamily: FONTS.headingSemiBold,
     fontSize: 16,
-    lineHeight: 20,
-    color: AUTH_COLORS.white,
+    color: "#fff",
   },
+
+  // Divider
+  divider: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginVertical: 26,
+  },
+  line: {
+    flex: 1,
+    height: 1,
+    backgroundColor: "#E5E7EB",
+  },
+  orText: {
+    marginHorizontal: 14,
+    fontFamily: FONTS.body,
+    fontSize: 13,
+    color: "#9CA3AF",
+  },
+
+  // Social
   socialRow: {
     flexDirection: "row",
     gap: 12,
   },
   socialBtn: {
     flex: 1,
-    minHeight: 50,
-    borderRadius: 9999,
-    backgroundColor: AUTH_COLORS.white,
-    borderWidth: 1,
-    borderColor: AUTH_COLORS.socialBorder,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: "#fff",
+    borderWidth: 1.5,
+    borderColor: "#E5E7EB",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -368,27 +463,26 @@ const styles = StyleSheet.create({
   },
   socialText: {
     fontFamily: FONTS.bodyMedium,
-    fontSize: 14,
-    lineHeight: 18,
-    color: AUTH_COLORS.text,
+    fontSize: 15,
+    color: "#111",
   },
+
   spacer: {
     flexGrow: 1,
     minHeight: 20,
   },
-  footerBtn: {
-    minHeight: 44,
+
+  // Footer
+  footer: {
     alignItems: "center",
-    justifyContent: "center",
-    marginTop: 10,
+    paddingVertical: 8,
   },
-  footerPrompt: {
+  footerText: {
     fontFamily: FONTS.body,
     fontSize: 14,
-    lineHeight: 20,
     color: AUTH_COLORS.textSecondary,
   },
-  footerAction: {
+  footerLink: {
     fontFamily: FONTS.bodySemiBold,
     color: AUTH_COLORS.violet,
   },
