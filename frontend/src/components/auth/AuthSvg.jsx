@@ -1,5 +1,7 @@
-import { StyleSheet, View } from "react-native";
-import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
+import { StyleSheet, Text, View } from "react-native";
+import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
+import { FONTS } from "@/theme";
+import { AUTH_COLORS } from "@/theme/inputStyles";
 
 export function VioletCornerRibbon() {
   return (
@@ -56,11 +58,59 @@ export function GoogleMark({ size = 18 }) {
   );
 }
 
+export function CollaPubInlineBrand() {
+  return (
+    <View style={styles.brandRow}>
+      <Svg width={36} height={24} viewBox="0 0 42 28" fill="none">
+        <Circle
+          cx={14}
+          cy={14}
+          r={9.5}
+          stroke={AUTH_COLORS.text}
+          strokeWidth={2.8}
+        />
+        <Circle
+          cx={28}
+          cy={14}
+          r={9.5}
+          stroke={AUTH_COLORS.text}
+          strokeWidth={2.8}
+        />
+        <Path
+          d="M19.5 8.5 C21 11.2, 21 16.8, 19.5 19.5"
+          stroke={AUTH_COLORS.text}
+          strokeWidth={2.5}
+          strokeLinecap="round"
+        />
+        <Path
+          d="M22.5 8.5 C21 11.2, 21 16.8, 22.5 19.5"
+          stroke={AUTH_COLORS.text}
+          strokeWidth={2.5}
+          strokeLinecap="round"
+        />
+      </Svg>
+      <Text style={styles.brandText}>CollaPub</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   ribbonWrap: {
     position: "absolute",
     top: 0,
     right: 0,
     zIndex: 0,
+  },
+  brandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  brandText: {
+    fontFamily: FONTS.headingBold,
+    fontSize: 20,
+    lineHeight: 24,
+    letterSpacing: -0.4,
+    color: AUTH_COLORS.text,
   },
 });
